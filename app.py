@@ -107,6 +107,42 @@ elif uploaded_file is not None:
                 if result.empty:
                     st.info("No settlement values matched the strike window and price range.")
                 else:
+                    # Show the CE and PE settlements together at each strike.
+                    # This makes values such as 180 CE and 188 PE at 26,000 easy to compare.
+                    strike_quotes = minima.unstack("Option Type").reindex(columns=["CE", "PE"])
+                    strike_quotes.columns = ["CE Settlement", "PE Settlement"]
+                    strike_quotes.index.name = "Strike Price"
+                    strike_quotes = strike_quotes.reset_index()
+
+                    st.subheader("Call and put settlement by strike")
+                    available_strikes = strike_quotes["Strike Price"].tolist()
+                    default_strike_index = min(
+                        range(len(available_strikes)),
+                        key=lambda index: abs(available_strikes[index] - open_value),
+                    )
+                    selected_strike = st.selectbox(
+                        "Strike to inspect",
+                        options=available_strikes,
+                        index=default_strike_index,
+                        format_func=lambda strike: f"{strike:,.0f}",
+                    )
+                    selected_quote = strike_quotes.loc[
+                        strike_quotes["Strike Price"] == selected_strike
+                    ].iloc[0]
+                    ce_col, pe_col = st.columns(2)
+                    ce_value = selected_quote["CE Settlement"]
+                    pe_value = selected_quote["PE Settlement"]
+                    ce_col.metric(
+                        f"{selected_strike:,.0f} CE settlement",
+                        "—" if pd.isna(ce_value) else f"{ce_value:.0f}",
+                    )
+                    pe_col.metric(
+                        f"{selected_strike:,.0f} PE settlement",
+                        "—" if pd.isna(pe_value) else f"{pe_value:.0f}",
+                    )
+                    st.dataframe(strike_quotes, use_container_width=True, hide_index=True)
+
+                    st.subheader("Settlement-derived levels")
                     st.dataframe(result, use_container_width=True, hide_index=True)
                     st.subheader("Levels to copy")
                     copy_call, copy_put = st.columns(2)
