@@ -182,6 +182,25 @@ elif uploaded_file is not None:
 
                     st.subheader("Settlement-derived levels")
                     st.dataframe(result, use_container_width=True, hide_index=True)
+                    avg_call_col, avg_put_col = st.columns(2)
+                    avg_call = (
+                        sum(level for _, level in call_pairs) / len(call_pairs)
+                        if call_pairs
+                        else None
+                    )
+                    avg_put = (
+                        sum(level for _, level in put_pairs) / len(put_pairs)
+                        if put_pairs
+                        else None
+                    )
+                    avg_call_col.metric(
+                        "Average Call Level",
+                        "—" if avg_call is None else f"{avg_call:.2f}",
+                    )
+                    avg_put_col.metric(
+                        "Average Put Level",
+                        "—" if avg_put is None else f"{avg_put:.2f}",
+                    )
                     st.subheader("Levels to copy")
                     copy_call, copy_put = st.columns(2)
                     copy_call.text_area(
