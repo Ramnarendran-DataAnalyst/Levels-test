@@ -218,19 +218,33 @@ elif uploaded_file is not None:
                     copy_call, copy_put = st.columns(2)
                     copy_call.text_area(
                         "CALL levels",
-                        value=", ".join(
-                            f"{level} (strike {strike:,.0f})"
-                            for strike, level in call_pairs
-                        ),
+                        value=", ".join(str(level) for _, level in call_pairs),
                         height=120,
                     )
                     copy_put.text_area(
                         "PUT levels",
-                        value=", ".join(
-                            f"{level} (strike {strike:,.0f})"
-                            for strike, level in put_pairs
-                        ),
+                        value=", ".join(str(level) for _, level in put_pairs),
                         height=120,
+                    )
+                    def format_number(value):
+                        return f"{value:.2f}".rstrip("0").rstrip(".")
+
+                    adjusted_average_values = []
+                    for _, row in average_by_strike.iterrows():
+                        average = row["Average Level"]
+                        if pd.isna(average):
+                            continue
+                        quarter = average * 0.25
+                        adjusted = average + quarter
+                        adjusted_average_values.append(
+                            f"{row['Strike Price']:,.0f}: {format_number(average)} × 0.25 = "
+                            f"{format_number(quarter)}; {format_number(average)} + "
+                            f"{format_number(quarter)} = {format_number(adjusted)}"
+                        )
+                    st.text_area(
+                        "Average level × 0.25 and adjusted average",
+                        value="\n".join(adjusted_average_values),
+                        height=180,
                     )
                     output = io.StringIO()
                     result.to_csv(output, index=False)
