@@ -206,7 +206,9 @@ elif uploaded_file is not None:
                                 "Call Level": call_levels_by_strike.get(strike),
                                 "Put Level": put_levels_by_strike.get(strike),
                                 "Average Level": average_for_strike(strike),
-                                "25% of Average": average_for_strike(strike) * 0.25,
+                                "Average + 25%": round(
+                                    average_for_strike(strike) * 1.25, 2
+                                ),
                             }
                             for strike in all_strikes
                         ],
@@ -215,13 +217,13 @@ elif uploaded_file is not None:
                             "Call Level",
                             "Put Level",
                             "Average Level",
-                            "25% of Average",
+                            "Average + 25%",
                         ],
                     )
                     st.subheader("Average level by strike")
                     st.caption(
-                        "Shows the average of the available Call Level and Put Level, "
-                        "plus 25% of that average, for each strike."
+                        "Average Level is the mean of the available Call Level and Put Level. "
+                        "Average + 25% is the average multiplied by 1.25."
                     )
                     st.dataframe(average_by_strike, use_container_width=True, hide_index=True)
                     st.subheader("Levels to copy")
@@ -246,9 +248,7 @@ elif uploaded_file is not None:
                             continue
                         quarter = average * 0.25
                         adjusted = average + quarter
-                        adjusted_average_values.append(
-                            f"{row['Strike Price']:,.0f}: {format_number(adjusted)}"
-                        )
+                        adjusted_average_values.append(format_number(adjusted))
                     st.text_area(
                         "Final average + 25% values",
                         value=", ".join(adjusted_average_values),
