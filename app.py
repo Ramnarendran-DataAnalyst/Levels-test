@@ -182,25 +182,38 @@ elif uploaded_file is not None:
 
                     st.subheader("Settlement-derived levels")
                     st.dataframe(result, use_container_width=True, hide_index=True)
-                    avg_call_col, avg_put_col = st.columns(2)
-                    avg_call = (
-                        sum(level for _, level in call_pairs) / len(call_pairs)
-                        if call_pairs
-                        else None
+                    call_levels_by_strike = dict(call_pairs)
+                    put_levels_by_strike = dict(put_pairs)
+                    all_strikes = sorted(
+                        set(call_levels_by_strike) | set(put_levels_by_strike)
                     )
-                    avg_put = (
-                        sum(level for _, level in put_pairs) / len(put_pairs)
-                        if put_pairs
-                        else None
+
+                    def average_for_strike(strike):
+                        levels = [
+                            level
+                            for level in (
+                                call_levels_by_strike.get(strike),
+                                put_levels_by_strike.get(strike),
+                            )
+                            if level is not None
+                        ]
+                        return sum(levels) / len(levels) if levels else None
+
+                    average_by_strike = pd.DataFrame(
+                        [
+                            {
+                                "Strike Price": strike,
+                                "Call Level": call_levels_by_strike.get(strike),
+                                "Put Level": put_levels_by_strike.get(strike),
+                                "Average Level": average_for_strike(strike),
+                            }
+                            for strike in all_strikes
+                        ],
+                        columns=["Strike Price", "Call Level", "Put Level", "Average Level"],
                     )
-                    avg_call_col.metric(
-                        "Average Call Level",
-                        "—" if avg_call is None else f"{avg_call:.2f}",
-                    )
-                    avg_put_col.metric(
-                        "Average Put Level",
-                        "—" if avg_put is None else f"{avg_put:.2f}",
-                    )
+                    st.subheader("Average level by strike")
+                    st.caption("Average of the available Call Level and Put Level at each strike.")
+                    st.dataframe(average_by_strike, use_container_width=True, hide_index=True)
                     st.subheader("Levels to copy")
                     copy_call, copy_put = st.columns(2)
                     copy_call.text_area(
