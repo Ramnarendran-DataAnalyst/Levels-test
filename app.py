@@ -49,7 +49,10 @@ elif uploaded_file is not None:
             data = source.copy()
             data["Option Type"] = data["Option Type"].fillna("").str.strip().str.upper()
             data["Date Parsed"] = pd.to_datetime(data["Date"], errors="coerce", dayfirst=True)
-            for column in ("Strike Price", "Settlement Price"):
+            numeric_columns = ["Strike Price", "Settlement Price"]
+            if "Open Interest" in data.columns:
+                numeric_columns.append("Open Interest")
+            for column in numeric_columns:
                 data[column] = pd.to_numeric(
                     data[column].fillna("").str.replace(",", "", regex=False).str.strip(),
                     errors="coerce",
@@ -60,6 +63,11 @@ elif uploaded_file is not None:
                 st.info("No dated rows with valid strike and settlement prices were found.")
             else:
                 latest_date = data["Date Parsed"].max()
+                latest_chain = data[
+                    (data["Date Parsed"] == latest_date)
+                    & data["Option Type"].isin(["CE", "PE"])
+                    & data["Strike Price"].between(range_low, range_high, inclusive="both")
+                ].copy()
                 data = data[
                     (data["Date Parsed"] == latest_date)
                     & data["Option Type"].isin(["CE", "PE"])
@@ -107,6 +115,36 @@ elif uploaded_file is not None:
                 if result.empty:
                     st.info("No settlement values matched the strike window and price range.")
                 else:
+                    if "Open Interest" in latest_chain.columns:
+                        oi_by_strike = latest_chain.dropna(subset=["Open Interest"]).groupby(
+                            ["Strike Price", "Option Type"]
+                        )["Open Interest"].sum().unstack(fill_value=0)
+                        oi_by_strike = oi_by_strike.reindex(columns=["CE", "PE"], fill_value=0)
+                        oi_by_strike["Combined OI"] = oi_by_strike["CE"] + oi_by_strike["PE"]
+
+                        if not oi_by_strike.empty and oi_by_strike["Combined OI"].max() > 0:
+                            key_strike = oi_by_strike["Combined OI"].idxmax()
+                            key_quote = minima.unstack("Option Type").reindex(columns=["CE", "PE"])
+                            key_ce = key_quote.at[key_strike, "CE"] if key_strike in key_quote.index else float("nan")
+                            key_pe = key_quote.at[key_strike, "PE"] if key_strike in key_quote.index else float("nan")
+                            st.subheader("Key strike by combined open interest")
+                            st.caption("Highest combined CE + PE open interest within the strike window.")
+                            key_col, key_ce_col, key_pe_col, key_oi_col = st.columns(4)
+                            key_col.metric("Key strike", f"{key_strike:,.0f}")
+                            key_ce_col.metric(
+                                "CE settlement",
+                                "—" if pd.isna(key_ce) else f"{key_ce:.0f}",
+                            )
+                            key_pe_col.metric(
+                                "PE settlement",
+                                "—" if pd.isna(key_pe) else f"{key_pe:.0f}",
+                            )
+                            key_oi_col.metric("Combined OI", f"{oi_by_strike.at[key_strike, 'Combined OI']:,.0f}")
+                        else:
+                            st.info("Open-interest values are unavailable for identifying a key strike.")
+                    else:
+                        st.info("This CSV has no Open Interest column, so a key strike cannot be ranked by OI.")
+
                     # Show the CE and PE settlements together at each strike.
                     # This makes values such as 180 CE and 188 PE at 26,000 easy to compare.
                     strike_quotes = minima.unstack("Option Type").reindex(columns=["CE", "PE"])
