@@ -206,13 +206,23 @@ elif uploaded_file is not None:
                                 "Call Level": call_levels_by_strike.get(strike),
                                 "Put Level": put_levels_by_strike.get(strike),
                                 "Average Level": average_for_strike(strike),
+                                "25% of Average": average_for_strike(strike) * 0.25,
                             }
                             for strike in all_strikes
                         ],
-                        columns=["Strike Price", "Call Level", "Put Level", "Average Level"],
+                        columns=[
+                            "Strike Price",
+                            "Call Level",
+                            "Put Level",
+                            "Average Level",
+                            "25% of Average",
+                        ],
                     )
                     st.subheader("Average level by strike")
-                    st.caption("Average of the available Call Level and Put Level at each strike.")
+                    st.caption(
+                        "Shows the average of the available Call Level and Put Level, "
+                        "plus 25% of that average, for each strike."
+                    )
                     st.dataframe(average_by_strike, use_container_width=True, hide_index=True)
                     st.subheader("Levels to copy")
                     copy_call, copy_put = st.columns(2)
@@ -236,7 +246,9 @@ elif uploaded_file is not None:
                             continue
                         quarter = average * 0.25
                         adjusted = average + quarter
-                        adjusted_average_values.append(format_number(adjusted))
+                        adjusted_average_values.append(
+                            f"{row['Strike Price']:,.0f}: {format_number(adjusted)}"
+                        )
                     st.text_area(
                         "Final average + 25% values",
                         value=", ".join(adjusted_average_values),
