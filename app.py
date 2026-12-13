@@ -236,15 +236,11 @@ elif uploaded_file is not None:
                             continue
                         quarter = average * 0.25
                         adjusted = average + quarter
-                        adjusted_average_values.append(
-                            f"{row['Strike Price']:,.0f}: {format_number(average)} × 0.25 = "
-                            f"{format_number(quarter)}; {format_number(average)} + "
-                            f"{format_number(quarter)} = {format_number(adjusted)}"
-                        )
+                        adjusted_average_values.append(format_number(adjusted))
                     st.text_area(
-                        "Average level × 0.25 and adjusted average",
-                        value="\n".join(adjusted_average_values),
-                        height=180,
+                        "Final average + 25% values",
+                        value=", ".join(adjusted_average_values),
+                        height=120,
                     )
                     output = io.StringIO()
                     result.to_csv(output, index=False)
