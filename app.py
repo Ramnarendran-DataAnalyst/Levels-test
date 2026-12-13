@@ -11,7 +11,8 @@ st.set_page_config(page_title="NIFTY Settlement Levels", page_icon="📈", layou
 st.title("NIFTY Settlement Levels")
 st.write(
     "Upload an options CSV. The app uses the latest date in the file, takes the minimum "
-    "settlement price per strike and option type, and displays the levels in ascending order."
+    "settlement price per strike and option type, and displays each level with its strike. "
+    "Levels are sorted by settlement price in ascending order."
 )
 
 uploaded_file = st.file_uploader("Upload options data (CSV)", type=["csv"])
@@ -70,18 +71,36 @@ elif uploaded_file is not None:
 
                 # Keep the lowest settlement for each strike and option type.
                 minima = data.groupby(["Strike Price", "Option Type"])["Settlement Price"].min()
-                # Requested swapped naming: PE values become Call Levels; CE values become Put Levels.
-                call_values = minima.xs("PE", level="Option Type").tolist() if "PE" in minima.index.get_level_values("Option Type") else []
-                put_values = minima.xs("CE", level="Option Type").tolist() if "CE" in minima.index.get_level_values("Option Type") else []
-
                 def rounded_integer(value):
                     return int(Decimal(str(value)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
-                call_values = sorted(rounded_integer(value) for value in call_values)
-                put_values = sorted(rounded_integer(value) for value in put_values)
+                # Keep each settlement value paired with the strike it came from.
+                # Requested swapped naming: PE values become Call Levels; CE values become Put Levels.
+                call_pairs = [
+                    (strike, rounded_integer(value))
+                    for (strike, option_type), value in minima.items()
+                    if option_type == "PE"
+                ]
+                put_pairs = [
+                    (strike, rounded_integer(value))
+                    for (strike, option_type), value in minima.items()
+                    if option_type == "CE"
+                ]
+                call_pairs.sort(key=lambda pair: pair[1])
+                put_pairs.sort(key=lambda pair: pair[1])
                 result = pd.DataFrame(
-                    zip_longest(call_values, put_values, fillvalue=None),
-                    columns=["Call Level", "Put Level"],
+                    [
+                        {
+                            "Call Strike": call[0],
+                            "Call Level": call[1],
+                            "Put Strike": put[0],
+                            "Put Level": put[1],
+                        }
+                        for call, put in zip_longest(
+                            call_pairs, put_pairs, fillvalue=(None, None)
+                        )
+                    ],
+                    columns=["Call Strike", "Call Level", "Put Strike", "Put Level"],
                 )
 
                 st.caption(f"Latest data date: {latest_date.strftime('%d-%b-%Y')}")
@@ -93,12 +112,18 @@ elif uploaded_file is not None:
                     copy_call, copy_put = st.columns(2)
                     copy_call.text_area(
                         "CALL levels",
-                        value=", ".join(str(value) for value in call_values),
+                        value=", ".join(
+                            f"{level} (strike {strike:,.0f})"
+                            for strike, level in call_pairs
+                        ),
                         height=120,
                     )
                     copy_put.text_area(
                         "PUT levels",
-                        value=", ".join(str(value) for value in put_values),
+                        value=", ".join(
+                            f"{level} (strike {strike:,.0f})"
+                            for strike, level in put_pairs
+                        ),
                         height=120,
                     )
                     output = io.StringIO()
