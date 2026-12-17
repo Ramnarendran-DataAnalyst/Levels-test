@@ -5,6 +5,7 @@ from itertools import zip_longest
 
 import pandas as pd
 import streamlit as st
+from pdf_report import make_pdf_report
 
 
 st.set_page_config(page_title="NIFTY Settlement Levels", page_icon="📈", layout="wide")
@@ -115,6 +116,7 @@ elif uploaded_file is not None:
                 if result.empty:
                     st.info("No settlement values matched the strike window and price range.")
                 else:
+                    key_summary = None
                     if "Open Interest" in latest_chain.columns:
                         oi_by_strike = latest_chain.dropna(subset=["Open Interest"]).groupby(
                             ["Strike Price", "Option Type"]
@@ -127,6 +129,12 @@ elif uploaded_file is not None:
                             key_quote = minima.unstack("Option Type").reindex(columns=["CE", "PE"])
                             key_ce = key_quote.at[key_strike, "CE"] if key_strike in key_quote.index else float("nan")
                             key_pe = key_quote.at[key_strike, "PE"] if key_strike in key_quote.index else float("nan")
+                            key_summary = {
+                                "strike": key_strike,
+                                "ce": key_ce,
+                                "pe": key_pe,
+                                "combined_oi": oi_by_strike.at[key_strike, "Combined OI"],
+                            }
                             st.subheader("Key strike by combined open interest")
                             st.caption("Highest combined CE + PE open interest within the strike window.")
                             key_col, key_ce_col, key_pe_col, key_oi_col = st.columns(4)
@@ -261,6 +269,31 @@ elif uploaded_file is not None:
                         data="\ufeff" + output.getvalue(),
                         file_name="settlement_levels.csv",
                         mime="text/csv",
+                    )
+                    pdf_report = make_pdf_report(
+                        report_date=latest_date.strftime("%d-%b-%Y"),
+                        source_name=uploaded_file.name,
+                        open_value=open_value,
+                        strike_window=(range_low, range_high),
+                        settlement_range=(min_settlement, max_settlement),
+                        call_itm_strike=call_itm_strike,
+                        put_itm_strike=put_itm_strike,
+                        result=result,
+                        strike_quotes=strike_quotes,
+                        average_by_strike=average_by_strike,
+                        call_pairs=call_pairs,
+                        put_pairs=put_pairs,
+                        selected_strike=selected_strike,
+                        selected_ce=ce_value,
+                        selected_pe=pe_value,
+                        key_summary=key_summary,
+                    )
+                    st.download_button(
+                        "Download full report as PDF",
+                        data=pdf_report,
+                        file_name=f"settlement_levels_{latest_date:%Y%m%d}.pdf",
+                        mime="application/pdf",
+                        type="primary",
                     )
     except Exception as exc:
         st.error(f"Could not process the uploaded CSV: {exc}")
